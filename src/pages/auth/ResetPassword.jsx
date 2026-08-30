@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Lock, CheckCircle, ArrowRight, Loader2 } from 'lucide-react';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { Lock, ArrowRight, Loader2, CheckCircle2 } from 'lucide-react';
 import { authApi } from '../../api/authApi';
 
 export const ResetPassword = () => {
   const [searchParams] = useSearchParams();
-  const resetToken = searchParams.get('token') || '';
-  const email = searchParams.get('email') || '';
+  const emailParam = searchParams.get('email') || '';
+  const resetTokenParam = searchParams.get('resetToken') || '';
 
+  const [email] = useState(emailParam);
+  const [resetToken] = useState(resetTokenParam);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -15,11 +17,11 @@ export const ResetPassword = () => {
   const [success, setSuccess] = useState(false);
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  const handleReset = async (e) => {
     e.preventDefault();
 
     if (!newPassword || !confirmPassword) {
-      setError('Please fill in both password fields');
+      setError('Please fill in all fields');
       return;
     }
 
@@ -29,7 +31,7 @@ export const ResetPassword = () => {
     }
 
     if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters long');
+      setError('Password must be at least 6 characters');
       return;
     }
 
@@ -37,8 +39,8 @@ export const ResetPassword = () => {
       setLoading(true);
       setError('');
       await authApi.resetPassword({
+        email: email.trim(),
         resetToken,
-        email,
         newPassword,
         confirmPassword,
       });
@@ -46,125 +48,109 @@ export const ResetPassword = () => {
       setSuccess(true);
       setTimeout(() => {
         navigate('/login');
-      }, 2000);
+      }, 3000);
     } catch (err) {
       setError(
-        err.response?.data?.message || 'Password reset failed. Please try again.'
+        err.response?.data?.message || 'Failed to reset password. Token may have expired.'
       );
     } finally {
       setLoading(false);
     }
   };
 
+  if (success) {
+    return (
+      <div className="min-h-screen bg-[#0d2219] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-white/10 p-8 text-center space-y-4">
+          <div className="w-14 h-14 bg-lime-100 text-lime-900 rounded-2xl flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8 text-lime-700" />
+          </div>
+          <h2 className="text-xl font-extrabold text-slate-900">Password Reset Complete!</h2>
+          <p className="text-xs text-slate-500">
+            Your credentials have been securely updated. Redirecting you to sign in...
+          </p>
+          <Link
+            to="/login"
+            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl font-extrabold text-[#091c14] bg-lime-400 hover:bg-lime-300 transition-colors w-full text-xs"
+          >
+            <span>Sign In Now</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+    <div className="min-h-screen bg-[#0d2219] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-lime-400/10 blur-[120px] pointer-events-none" />
+
+      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
         <div className="flex justify-center">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary-700 to-primary-500 flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
-            <Lock className="w-7 h-7" />
+          <div className="w-14 h-14 rounded-2xl bg-lime-400 text-[#091c14] flex items-center justify-center font-extrabold shadow-xl shadow-lime-400/25">
+            <Lock className="w-8 h-8 text-[#091c14]" />
           </div>
         </div>
-        <h2 className="mt-4 text-center text-2xl font-extrabold text-slate-900 tracking-tight">
-          Set New Password
+        <h2 className="mt-4 text-center text-3xl font-black text-white tracking-tight">
+          Create New Password
         </h2>
-        <p className="mt-1 text-center text-xs text-slate-500">
-          Create a secure new password for your SupportFlow account
+        <p className="mt-1.5 text-center text-xs text-slate-300">
+          Enter a secure new password for {email}
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-10 shadow-xl shadow-slate-200/50 rounded-3xl border border-slate-100 space-y-6">
-          {success ? (
-            <div className="py-6 text-center space-y-4">
-              <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto ring-8 ring-emerald-50/50">
-                <CheckCircle className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">
-                Password Reset Successfully!
-              </h3>
-              <p className="text-xs text-slate-500">
-                You can now log in using your new credentials. Redirecting to login...
-              </p>
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0 relative z-10">
+        <div className="bg-white py-8 px-6 sm:px-10 shadow-2xl shadow-black/40 rounded-3xl border border-white/10 space-y-6">
+          {error && (
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium">
+              {error}
             </div>
-          ) : (
-            <>
-              {error && (
-                <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium">
-                  {error}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    New Password
-                  </label>
-                  <div className="relative rounded-xl shadow-sm">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                      <Lock className="w-4 h-4" />
-                    </div>
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => {
-                        setNewPassword(e.target.value);
-                        if (error) setError('');
-                      }}
-                      placeholder="At least 6 characters"
-                      required
-                      className="block w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Confirm New Password
-                  </label>
-                  <div className="relative rounded-xl shadow-sm">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                      <Lock className="w-4 h-4" />
-                    </div>
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        if (error) setError('');
-                      }}
-                      placeholder="Repeat new password"
-                      required
-                      className="block w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition-all"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full mt-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 transition-all shadow-md shadow-primary-500/25 flex items-center justify-center space-x-2"
-                >
-                  {loading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <span>Update Password</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </form>
-
-              <div className="text-center text-xs text-slate-500">
-                <Link
-                  to="/login"
-                  className="font-bold text-primary-600 hover:text-primary-700"
-                >
-                  Cancel and Sign In
-                </Link>
-              </div>
-            </>
           )}
+
+          <form onSubmit={handleReset} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                New Password
+              </label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                required
+                className="block w-full px-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#123023] focus:bg-white transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Confirm New Password
+              </label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repeat password"
+                required
+                className="block w-full px-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#123023] focus:bg-white transition-all"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mt-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-[#091c14] bg-lime-400 hover:bg-lime-300 disabled:opacity-50 transition-all shadow-md shadow-lime-400/20 flex items-center justify-center space-x-2"
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <span>Save Password &amp; Login</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
         </div>
       </div>
     </div>

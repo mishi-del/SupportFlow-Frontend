@@ -3,15 +3,12 @@ import { useNavigate, Link } from 'react-router-dom';
 import {
   Sparkles,
   ArrowLeft,
-  ArrowRight,
   Send,
   Loader2,
-  FileText,
-  AlertCircle,
   HelpCircle,
 } from 'lucide-react';
 import { ticketApi } from '../../api/ticketApi';
-import { PriorityBadge, CategoryBadge } from '../../components/common/Badge';
+import { PriorityBadge } from '../../components/common/Badge';
 
 export const CreateRequest = () => {
   const navigate = useNavigate();
@@ -107,7 +104,7 @@ export const CreateRequest = () => {
       setAiPreview({
         category: cat,
         priority: prio,
-        confidence: 0.92,
+        confidenceLabel: 'High Confidence',
       });
     } else {
       setAiPreview(null);
@@ -159,7 +156,7 @@ export const CreateRequest = () => {
             Create Service / Support Request
           </h1>
           <p className="text-xs text-slate-500">
-            Provide details of your issue to automatically route to an available support worker.
+            Provide details of your issue to automatically route to an available support specialist.
           </p>
         </div>
       </div>
@@ -187,7 +184,7 @@ export const CreateRequest = () => {
                 placeholder="e.g. Cannot process credit card invoice on billing page"
                 maxLength={200}
                 required
-                className="w-full px-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition-all font-medium"
+                className="w-full px-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#123023] focus:bg-white transition-all font-medium"
               />
             </div>
 
@@ -200,7 +197,7 @@ export const CreateRequest = () => {
                 name="category"
                 value={formData.category}
                 onChange={handleChange}
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition-all text-slate-700"
+                className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#123023] focus:bg-white transition-all text-slate-700 font-medium"
               >
                 <option value="">Auto-Detect via AI Triage (Recommended)</option>
                 <option value="Technical Support">Technical Support</option>
@@ -208,7 +205,6 @@ export const CreateRequest = () => {
                 <option value="Account & Security">Account & Security</option>
                 <option value="Hardware & Equipment">Hardware & Equipment</option>
                 <option value="Network & Connectivity">Network & Connectivity</option>
-                <option value="Feature Request">Feature Request</option>
                 <option value="General Inquiry">General Inquiry</option>
               </select>
             </div>
@@ -225,7 +221,7 @@ export const CreateRequest = () => {
                 onChange={handleChange}
                 placeholder="Describe what happened, error codes or messages, steps to reproduce, and impact on your workflow..."
                 required
-                className="w-full px-4 py-3 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition-all leading-relaxed"
+                className="w-full px-4 py-3 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#123023] focus:bg-white transition-all leading-relaxed"
               />
             </div>
 
@@ -233,14 +229,14 @@ export const CreateRequest = () => {
             <div className="flex items-center justify-end space-x-3 pt-2">
               <Link
                 to="/customer/dashboard"
-                className="px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
               >
                 Cancel
               </Link>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-primary-500/25 flex items-center space-x-2 transition-all"
+                className="px-6 py-2.5 bg-lime-400 hover:bg-lime-300 disabled:opacity-50 text-[#091c14] rounded-xl text-xs sm:text-sm font-extrabold shadow-md shadow-lime-400/20 flex items-center space-x-2 transition-all"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -255,40 +251,40 @@ export const CreateRequest = () => {
           </form>
         </div>
 
-        {/* AI Triage Live Insights Card */}
+        {/* AI Triage Live Insights Card (Dark Forest Green Theme) */}
         <div className="space-y-4">
-          <div className="bg-gradient-to-br from-purple-900 to-indigo-900 rounded-3xl p-6 text-white shadow-xl space-y-4">
-            <div className="flex items-center space-x-2 text-purple-200">
-              <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+          <div className="bg-[#123023] rounded-3xl p-6 text-white shadow-xl space-y-4 border border-[#1a4f38]/60">
+            <div className="flex items-center space-x-2">
+              <Sparkles className="w-5 h-5 text-lime-400 animate-pulse" />
               <h3 className="font-extrabold text-sm tracking-tight text-white">
                 Live AI Triage Preview
               </h3>
             </div>
-            <p className="text-[11px] text-purple-200/90 leading-relaxed">
-              SupportFlow's deterministic local heuristic engine analyzes your description in real time to categorize and assign triage priority.
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              SupportFlow's deterministic heuristic engine analyzes your description in real time to categorize and assign SLA priority.
             </p>
 
             {aiPreview ? (
-              <div className="space-y-3 pt-3 border-t border-purple-700/50">
+              <div className="space-y-3 pt-3 border-t border-[#1a4f38]">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-purple-300 font-medium">Predicted Category:</span>
-                  <span className="font-bold text-white bg-purple-800/80 px-2 py-0.5 rounded-md border border-purple-600/50">
+                  <span className="text-slate-300 font-medium">Predicted Category:</span>
+                  <span className="font-bold text-lime-300 bg-[#1a4f38] px-2.5 py-0.5 rounded-md border border-lime-400/20">
                     {formData.category || aiPreview.category}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-purple-300 font-medium">Assessed Priority:</span>
+                  <span className="text-slate-300 font-medium">Assessed Priority:</span>
                   <PriorityBadge priority={aiPreview.priority} />
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-purple-300 font-medium">Triage Confidence:</span>
-                  <span className="font-mono font-bold text-emerald-300">
-                    {Math.round(aiPreview.confidence * 100)}%
+                  <span className="text-slate-300 font-medium">Confidence:</span>
+                  <span className="font-bold text-lime-400">
+                    {aiPreview.confidenceLabel}
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="py-6 text-center text-purple-300/60 text-xs italic">
+              <div className="py-6 text-center text-slate-400 text-xs italic">
                 Type a subject and description to see live AI triage insights.
               </div>
             )}
@@ -296,15 +292,15 @@ export const CreateRequest = () => {
 
           <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-xs text-slate-600 space-y-2">
             <div className="flex items-center space-x-1.5 font-bold text-slate-800">
-              <HelpCircle className="w-4 h-4 text-primary-600" />
+              <HelpCircle className="w-4 h-4 text-[#1f6c49]" />
               <span>What happens next?</span>
             </div>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              1. Your request will enter the <strong>Available Pool</strong> with status <em>Pending</em>.
+              1. Your request enters the <strong>Available Pool</strong> with status <em>Pending</em>.
               <br />
-              2. A qualified support worker will accept the request and open a direct chat.
+              2. An assigned worker accepts and opens a direct discussion thread.
               <br />
-              3. Once resolved, you can provide a 5-star review!
+              3. Once completed, you can submit a verified 5-star review!
             </p>
           </div>
         </div>

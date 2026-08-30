@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -11,6 +11,7 @@ import {
   Star,
   ArrowRight,
   RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
 import { adminApi } from '../../api/adminApi';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
@@ -18,22 +19,37 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 export const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const isMountedRef = useRef(true);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async (silent = false) => {
+    if (!isMountedRef.current) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await adminApi.getStats();
-      setStats(res.stats || {});
+      if (isMountedRef.current) {
+        setStats(res.stats || {});
+      }
     } catch (err) {
       console.error('Error fetching admin stats:', err);
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && !silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchStats();
-  }, []);
+
+    // REST Polling: Refresh admin dashboard every 15 seconds
+    const intervalId = setInterval(() => {
+      fetchStats(true);
+    }, 15000);
+
+    return () => {
+      isMountedRef.current = false;
+      clearInterval(intervalId);
+    };
+  }, [fetchStats]);
 
   if (loading) {
     return <LoadingSpinner text="Aggregating system statistics..." />;
@@ -41,31 +57,31 @@ export const AdminDashboard = () => {
 
   return (
     <div className="space-y-8">
-      {/* Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-slate-900/10">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2 text-purple-300 text-xs font-semibold">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Administrator Control Center</span>
+      {/* Banner (Forest Green + Electric Lime) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#123023] via-[#194632] to-[#123023] rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-[#1a4f38]/60">
+        <div className="space-y-1.5">
+          <div className="flex items-center space-x-2 text-lime-300 text-xs font-bold">
+            <ShieldCheck className="w-4 h-4 text-lime-400" />
+            <span>Administrator Command Center</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            System Overview &amp; Statistics
+            System Overview &amp; Governance
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
-            Review worker registrations, manage platform users, and monitor real-time support requests.
+          <p className="text-xs sm:text-sm text-slate-200 max-w-xl leading-relaxed">
+            Review worker registrations, manage user permissions, monitor active requests, and review immutable audit logs.
           </p>
         </div>
         <div className="flex items-center space-x-3 flex-shrink-0">
           <button
-            onClick={fetchStats}
-            className="p-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+            onClick={() => fetchStats(false)}
+            className="p-3 rounded-2xl bg-[#1a4f38]/80 hover:bg-[#1a4f38] text-white transition-colors border border-white/10"
             title="Refresh Stats"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4 text-lime-400" />
           </button>
           <Link
             to="/admin/workers"
-            className="inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-2xl bg-primary-600 hover:bg-primary-500 text-white font-bold text-xs sm:text-sm shadow-md transition-all"
+            className="inline-flex items-center justify-center space-x-2 px-6 py-3 rounded-2xl bg-lime-400 hover:bg-lime-300 text-[#091c14] font-extrabold text-xs sm:text-sm shadow-lg shadow-lime-400/20 transition-all transform hover:-translate-y-0.5"
           >
             <span>Worker Approvals ({stats?.pendingWorkerApplications || 0})</span>
             <ArrowRight className="w-4 h-4" />
@@ -158,54 +174,71 @@ export const AdminDashboard = () => {
       </div>
 
       {/* Quick Action Navigation Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Link
           to="/admin/workers"
-          className="group bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-primary-200 transition-all space-y-3"
+          className="group bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-lime-400 transition-all space-y-3"
         >
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-110 transition-transform">
             <Clock className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 group-hover:text-primary-600 transition-colors">
-              Worker Approvals Queue
+            <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#123023] transition-colors">
+              Worker Approvals
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Review pending worker registrations and approve or reject access credentials.
+              Review and grant worker access.
             </p>
           </div>
         </Link>
 
         <Link
           to="/admin/users"
-          className="group bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-primary-200 transition-all space-y-3"
+          className="group bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-lime-400 transition-all space-y-3"
         >
           <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 group-hover:text-primary-600 transition-colors">
-              User Management Directory
+            <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#123023] transition-colors">
+              User Directory
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Inspect all Customer and Worker accounts and toggle account status.
+              Inspect user status &amp; roles.
             </p>
           </div>
         </Link>
 
         <Link
           to="/admin/requests"
-          className="group bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-primary-200 transition-all space-y-3"
+          className="group bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-lime-400 transition-all space-y-3"
         >
-          <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
             <Layers className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 group-hover:text-primary-600 transition-colors">
-              All Platform Requests
+            <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#123023] transition-colors">
+              All Requests
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Global overview of all service tickets, AI triage metrics, and worker assignments.
+              Global overview &amp; reassignments.
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          to="/admin/audit-logs"
+          className="group bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-lime-400 transition-all space-y-3"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <ShieldAlert className="w-6 h-6 text-[#123023]" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#123023] transition-colors">
+              Audit Logs
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              Security trail &amp; system actions.
             </p>
           </div>
         </Link>

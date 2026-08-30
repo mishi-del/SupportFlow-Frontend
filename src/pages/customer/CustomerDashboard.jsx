@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   PlusCircle,
@@ -20,25 +20,40 @@ export const CustomerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const isMountedRef = useRef(true);
 
-  const fetchTickets = async () => {
+  const fetchTickets = useCallback(async (silent = false) => {
+    if (!isMountedRef.current) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await ticketApi.getTickets({
         status: statusFilter,
         search: searchQuery,
       });
-      setTickets(res.tickets || []);
+      if (isMountedRef.current) {
+        setTickets(res.tickets || []);
+      }
     } catch (err) {
       console.error('Error fetching tickets:', err);
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && !silent) setLoading(false);
     }
-  };
+  }, [statusFilter, searchQuery]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchTickets();
-  }, [statusFilter]);
+
+    // REST Polling: Refresh customer dashboard every 12 seconds
+    const intervalId = setInterval(() => {
+      fetchTickets(true);
+    }, 12000);
+
+    return () => {
+      isMountedRef.current = false;
+      clearInterval(intervalId);
+    };
+  }, [fetchTickets]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -54,25 +69,25 @@ export const CustomerDashboard = () => {
 
   return (
     <div className="space-y-8">
-      {/* Top Welcome & Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-primary-900 to-primary-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-primary-900/10">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2 text-primary-200 text-xs font-semibold">
-            <Sparkles className="w-4 h-4 text-amber-300" />
+      {/* Top Welcome & Action Bar (Forest Green + Electric Lime Accent) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#123023] via-[#194632] to-[#123023] rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-[#1a4f38]/60">
+        <div className="space-y-1.5">
+          <div className="flex items-center space-x-2 text-lime-300 text-xs font-bold">
+            <Sparkles className="w-4 h-4 text-lime-400" />
             <span>Customer Service Hub</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             My Support &amp; Service Requests
           </h1>
-          <p className="text-xs sm:text-sm text-primary-100 max-w-xl">
+          <p className="text-xs sm:text-sm text-slate-200 max-w-xl leading-relaxed">
             Submit service requests, monitor worker assignment in real time, and rate completed resolutions.
           </p>
         </div>
         <Link
           to="/customer/requests/new"
-          className="inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-2xl bg-white text-primary-900 font-bold text-xs sm:text-sm shadow-md hover:bg-primary-50 transition-all transform hover:-translate-y-0.5 flex-shrink-0"
+          className="inline-flex items-center justify-center space-x-2 px-6 py-3 rounded-2xl bg-lime-400 hover:bg-lime-300 text-[#091c14] font-extrabold text-xs sm:text-sm shadow-lg shadow-lime-400/20 transition-all transform hover:-translate-y-0.5 flex-shrink-0"
         >
-          <PlusCircle className="w-4 h-4 text-primary-600" />
+          <PlusCircle className="w-4 h-4 text-[#091c14]" />
           <span>New Service Request</span>
         </Link>
       </div>
@@ -130,7 +145,7 @@ export const CustomerDashboard = () => {
               onClick={() => setStatusFilter(status)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
                 statusFilter === status
-                  ? 'bg-primary-600 text-white shadow-sm'
+                  ? 'bg-[#123023] text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -148,7 +163,7 @@ export const CustomerDashboard = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search requests..."
-              className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#123023]"
             />
           </div>
           <button
@@ -160,7 +175,7 @@ export const CustomerDashboard = () => {
           </button>
           <button
             type="button"
-            onClick={fetchTickets}
+            onClick={() => fetchTickets(false)}
             className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 text-xs font-semibold"
             title="Refresh"
           >
@@ -188,7 +203,7 @@ export const CustomerDashboard = () => {
             </div>
             <Link
               to="/customer/requests/new"
-              className="inline-flex items-center space-x-2 px-4 py-2 bg-primary-600 text-white rounded-xl text-xs font-semibold hover:bg-primary-700 transition-colors"
+              className="inline-flex items-center space-x-2 px-5 py-2.5 bg-lime-400 hover:bg-lime-300 text-[#091c14] font-extrabold rounded-xl text-xs shadow-md shadow-lime-400/20 transition-colors"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Create Request Now</span>

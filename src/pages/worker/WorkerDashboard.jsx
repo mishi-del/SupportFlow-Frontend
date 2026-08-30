@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Inbox,
@@ -9,14 +9,10 @@ import {
   Layers,
   Wrench,
   Search,
-  Filter,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react';
 import { workerApi } from '../../api/workerApi';
-import { ticketApi } from '../../api/ticketApi';
 import { TicketCard } from '../../components/tickets/TicketCard';
-import { StarRating } from '../../components/common/StarRating';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 
 export const WorkerDashboard = () => {
@@ -26,34 +22,53 @@ export const WorkerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const isMountedRef = useRef(true);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async (silent = false) => {
+    if (!isMountedRef.current) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       // 1. Fetch assigned tickets
       const res = await workerApi.getRequests({
         status: statusFilter,
         search: searchQuery,
       });
-      setAssignedTickets(res.tickets || []);
+      if (isMountedRef.current) {
+        setAssignedTickets(res.tickets || []);
+      }
 
       // 2. Fetch available requests count
       const availRes = await workerApi.getRequests({ view: 'available' });
-      setAvailableCount(availRes.count || 0);
+      if (isMountedRef.current) {
+        setAvailableCount(availRes.count || 0);
+      }
 
       // 3. Fetch reviews & ratings
       const revRes = await workerApi.getReviews('me');
-      setReviewStats(revRes.stats || { averageRating: 0, totalReviews: 0 });
+      if (isMountedRef.current) {
+        setReviewStats(revRes.stats || { averageRating: 0, totalReviews: 0 });
+      }
     } catch (err) {
       console.error('Error fetching worker dashboard:', err);
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && !silent) setLoading(false);
     }
-  };
+  }, [statusFilter, searchQuery]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchDashboardData();
-  }, [statusFilter]);
+
+    // REST Polling: Refresh worker dashboard every 10 seconds
+    const intervalId = setInterval(() => {
+      fetchDashboardData(true);
+    }, 10000);
+
+    return () => {
+      isMountedRef.current = false;
+      clearInterval(intervalId);
+    };
+  }, [fetchDashboardData]);
 
   const acceptedCount = assignedTickets.filter((t) => t.status === 'Accepted').length;
   const inProgressCount = assignedTickets.filter((t) => t.status === 'In Progress').length;
@@ -66,26 +81,26 @@ export const WorkerDashboard = () => {
 
   return (
     <div className="space-y-8">
-      {/* Worker Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-blue-900 to-indigo-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-900/10">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2 text-blue-200 text-xs font-semibold">
-            <Wrench className="w-4 h-4 text-cyan-300" />
+      {/* Worker Banner (Forest Green + Electric Lime CTA) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#123023] via-[#194632] to-[#123023] rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-[#1a4f38]/60">
+        <div className="space-y-1.5">
+          <div className="flex items-center space-x-2 text-lime-300 text-xs font-bold">
+            <Wrench className="w-4 h-4 text-lime-400" />
             <span>Worker Operations Command</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Service Requests &amp; Queue Management
           </h1>
-          <p className="text-xs sm:text-sm text-blue-100 max-w-xl">
+          <p className="text-xs sm:text-sm text-slate-200 max-w-xl leading-relaxed">
             Accept new customer tickets from the available queue, update operational priorities, and resolve requests.
           </p>
         </div>
         <Link
           to="/worker/requests/available"
-          className="inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-blue-950 font-extrabold text-xs sm:text-sm shadow-lg transition-all transform hover:-translate-y-0.5 flex-shrink-0"
+          className="inline-flex items-center justify-center space-x-2 px-6 py-3 rounded-2xl bg-lime-400 hover:bg-lime-300 text-[#091c14] font-extrabold text-xs sm:text-sm shadow-lg shadow-lime-400/20 transition-all transform hover:-translate-y-0.5 flex-shrink-0"
         >
           <Inbox className="w-4 h-4" />
-          <span>Available Requests Pool ({availableCount})</span>
+          <span>Available Pool ({availableCount})</span>
         </Link>
       </div>
 
@@ -94,13 +109,13 @@ export const WorkerDashboard = () => {
         {/* Available pool */}
         <Link
           to="/worker/requests/available"
-          className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-1 hover:border-cyan-300 transition-colors"
+          className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-1 hover:border-lime-400 transition-colors"
         >
-          <div className="flex items-center justify-between text-cyan-600">
+          <div className="flex items-center justify-between text-lime-700">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Available</span>
             <Inbox className="w-4 h-4" />
           </div>
-          <p className="text-2xl font-extrabold text-cyan-600">{availableCount}</p>
+          <p className="text-2xl font-extrabold text-lime-700">{availableCount}</p>
         </Link>
 
         {/* Accepted */}
@@ -168,7 +183,7 @@ export const WorkerDashboard = () => {
               onClick={() => setStatusFilter(status)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
                 statusFilter === status
-                  ? 'bg-primary-600 text-white shadow-sm'
+                  ? 'bg-[#123023] text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -185,12 +200,12 @@ export const WorkerDashboard = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search assigned..."
-              className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#123023]"
             />
           </div>
           <button
             type="button"
-            onClick={fetchDashboardData}
+            onClick={() => fetchDashboardData(false)}
             className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 text-xs font-semibold"
             title="Refresh"
           >
@@ -219,7 +234,7 @@ export const WorkerDashboard = () => {
             </div>
             <Link
               to="/worker/requests/available"
-              className="inline-flex items-center space-x-2 px-4 py-2 bg-primary-600 text-white rounded-xl text-xs font-semibold hover:bg-primary-700 transition-colors"
+              className="inline-flex items-center space-x-2 px-5 py-2.5 bg-lime-400 hover:bg-lime-300 text-[#091c14] font-extrabold rounded-xl text-xs shadow-md shadow-lime-400/20 transition-colors"
             >
               <Inbox className="w-4 h-4" />
               <span>Browse Available Pool ({availableCount})</span>

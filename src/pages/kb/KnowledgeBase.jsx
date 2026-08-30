@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   BookOpen,
   Search,
-  Tag,
   Eye,
   ThumbsUp,
   ArrowRight,
@@ -59,17 +58,17 @@ export const KnowledgeBase = () => {
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
-      {/* Hero Header */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-primary-900 via-indigo-900 to-purple-900 text-white rounded-3xl p-8 sm:p-12 shadow-xl">
+      {/* Hero Header (Deep Forest Green + Electric Lime Accents) */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#123023] via-[#194632] to-[#123023] text-white rounded-3xl p-8 sm:p-12 shadow-xl border border-[#1a4f38]/60">
         <div className="relative z-10 max-w-2xl space-y-4">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 bg-white/10 backdrop-blur-md rounded-full text-xs font-semibold text-primary-200 border border-white/10">
-            <BookOpen className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center space-x-2 px-3 py-1 bg-white/10 backdrop-blur-md rounded-full text-xs font-bold text-lime-300 border border-white/10">
+            <BookOpen className="w-3.5 h-3.5 text-lime-400" />
             <span>SupportFlow Help Center</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
             How can we help you today?
           </h1>
-          <p className="text-xs sm:text-sm text-primary-100/90 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
             Search our curated Knowledge Base for step-by-step guides, troubleshooting procedures, and frequently asked questions.
           </p>
 
@@ -81,7 +80,7 @@ export const KnowledgeBase = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search articles by title, keywords, or issue..."
-              className="w-full pl-12 pr-4 py-3.5 bg-white text-slate-900 rounded-2xl text-xs sm:text-sm shadow-lg focus:outline-none focus:ring-4 focus:ring-primary-500/30 placeholder-slate-400"
+              className="w-full pl-12 pr-4 py-3.5 bg-white text-slate-900 rounded-2xl text-xs sm:text-sm shadow-lg focus:outline-none focus:ring-4 focus:ring-lime-400/30 placeholder-slate-400 font-medium"
             />
           </div>
         </div>
@@ -98,7 +97,7 @@ export const KnowledgeBase = () => {
               onClick={() => setSelectedCategory(cat.key)}
               className={`flex items-center space-x-2 px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all ${
                 isSelected
-                  ? 'bg-primary-600 text-white shadow-md shadow-primary-500/20'
+                  ? 'bg-lime-400 text-[#091c14] shadow-md shadow-lime-400/20'
                   : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'
               }`}
             >
@@ -130,7 +129,7 @@ export const KnowledgeBase = () => {
             <Link
               key={art._id}
               to={`/kb/${art.slug}`}
-              className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-primary-300 transition-all flex flex-col justify-between space-y-4 group"
+              className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md hover:border-lime-400 transition-all flex flex-col justify-between space-y-4 group"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -142,14 +141,14 @@ export const KnowledgeBase = () => {
                       <Eye className="w-3.5 h-3.5" />
                       <span>{art.viewCount || 0}</span>
                     </span>
-                    <span className="flex items-center space-x-1 text-emerald-600">
+                    <span className="flex items-center space-x-1 text-emerald-600 font-bold">
                       <ThumbsUp className="w-3.5 h-3.5" />
                       <span>{art.helpfulCount || 0}</span>
                     </span>
                   </div>
                 </div>
 
-                <h3 className="text-base font-bold text-slate-900 group-hover:text-primary-600 transition-colors">
+                <h3 className="text-base font-bold text-slate-900 group-hover:text-[#123023] transition-colors">
                   {art.title}
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
@@ -157,7 +156,7 @@ export const KnowledgeBase = () => {
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-primary-600">
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#1f6c49]">
                 <span>Read Full Article</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </div>

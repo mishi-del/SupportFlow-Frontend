@@ -20,19 +20,19 @@ export const Sidebar = () => {
   if (!user) return null;
 
   const linkClass = ({ isActive }) =>
-    `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+    `flex items-center space-x-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all duration-150 ${
       isActive
-        ? 'bg-primary-600 text-white shadow-sm shadow-primary-500/20'
-        : 'text-slate-600 hover:text-primary-600 hover:bg-slate-100/80'
+        ? 'bg-lime-400 text-[#091c14] shadow-md shadow-lime-400/20'
+        : 'text-slate-300 hover:text-white hover:bg-[#1a4f38]/60'
     }`;
 
   return (
-    <aside className="w-64 flex-shrink-0 hidden lg:block bg-white border-r border-slate-200/80 min-h-[calc(100vh-4rem)] p-4">
+    <aside className="w-64 flex-shrink-0 hidden lg:block bg-[#0f281d] border-r border-[#1a4f38]/60 min-h-[calc(100vh-4rem)] p-4 text-white">
       <div className="space-y-6">
         {/* Navigation Group */}
         <div>
-          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-            Menu
+          <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-lime-300/70 mb-2">
+            Navigation Menu
           </p>
           <nav className="space-y-1">
             {/* Customer Links */}
@@ -107,14 +107,14 @@ export const Sidebar = () => {
           </nav>
         </div>
 
-        {/* Quick Tips or Status card */}
-        <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/60">
-          <div className="flex items-center space-x-2 text-slate-800 text-xs font-bold mb-1">
-            <FileText className="w-3.5 h-3.5 text-primary-600" />
-            <span>SupportFlow SLA Policy</span>
+        {/* SupportFlow SLA Card */}
+        <div className="p-4 bg-[#143929] rounded-2xl border border-[#1f5940]/60 space-y-2 shadow-sm">
+          <div className="flex items-center space-x-2 text-lime-300 text-xs font-bold">
+            <FileText className="w-4 h-4 text-lime-400" />
+            <span>Support SLA Targets</span>
           </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Critical requests trigger an automated 15-minute SLA target. Responses are polled cleanly in real-time.
+          <p className="text-[11px] text-slate-300 leading-relaxed">
+            Critical requests trigger an automated 15-minute SLA resolution workflow.
           </p>
         </div>
       </div>
