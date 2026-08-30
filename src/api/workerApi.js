@@ -2,7 +2,7 @@ import api from './axios';
 
 export const workerApi = {
   getRequests: async (params = {}) => {
-    const res = await api.get('/workers/requests', { params });
+    const res = await api.get('/tickets', { params });
     return res.data;
   },
 
@@ -29,8 +29,8 @@ export const workerApi = {
     return res.data;
   },
 
-  getReviews: async (workerId = 'me') => {
-    const res = await api.get(`/workers/${workerId}/reviews`);
+  getReviews: async (workerId) => {
+    const res = await api.get(`/reviews/worker/${workerId}`);
     return res.data;
   },
 };

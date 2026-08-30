@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -11,11 +11,11 @@ import {
   AlertTriangle,
   Loader2,
   ShieldAlert,
-  Send,
+  Paperclip,
+  Flame,
 } from 'lucide-react';
 import { ticketApi } from '../../api/ticketApi';
 import { workerApi } from '../../api/workerApi';
-import { useSocket } from '../../context/SocketContext';
 import { StatusBadge, PriorityBadge, CategoryBadge } from '../../components/common/Badge';
 import { StatusTimeline } from '../../components/tickets/StatusTimeline';
 import { ChatSection } from '../../components/tickets/ChatSection';
@@ -24,54 +24,50 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 export const WorkerRequestDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { socket } = useSocket();
 
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [priorityUpdating, setPriorityUpdating] = useState(false);
+  const [escalating, setEscalating] = useState(false);
   const [selectedPriority, setSelectedPriority] = useState('');
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const isMountedRef = useRef(true);
 
-  const fetchTicketDetails = async () => {
+  const fetchTicketDetails = useCallback(async (silent = false) => {
+    if (!id || !isMountedRef.current) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError('');
       const res = await ticketApi.getTicketById(id);
-      setTicket(res.ticket);
-      setSelectedPriority(res.ticket.priority);
+      if (isMountedRef.current) {
+        setTicket(res.ticket);
+        setSelectedPriority(res.ticket.priority);
+      }
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to load request details'
-      );
+      if (isMountedRef.current && !silent) {
+        setError(err.response?.data?.message || 'Failed to load request details');
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && !silent) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchTicketDetails();
   }, [id]);
 
-  // Socket event listener for status/priority
   useEffect(() => {
-    if (!socket) return;
+    isMountedRef.current = true;
+    fetchTicketDetails();
 
-    const handleUpdate = (data) => {
-      if (data.ticketId === id || data._id === id) {
-        fetchTicketDetails();
-      }
-    };
-
-    socket.on('ticket-status-updated', handleUpdate);
-    socket.on('ticket-priority-updated', handleUpdate);
+    // REST Polling: Update request status and notes every 5 seconds
+    const intervalId = setInterval(() => {
+      fetchTicketDetails(true);
+    }, 5000);
 
     return () => {
-      socket.off('ticket-status-updated', handleUpdate);
-      socket.off('ticket-priority-updated', handleUpdate);
+      isMountedRef.current = false;
+      clearInterval(intervalId);
     };
-  }, [socket, id]);
+  }, [id, fetchTicketDetails]);
 
   // Progressive Status Handlers
   const handleTransition = async (nextStatus) => {
@@ -84,9 +80,7 @@ export const WorkerRequestDetail = () => {
       setSuccessMsg(`Status advanced to "${nextStatus}" successfully.`);
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to update request status'
-      );
+      setError(err.response?.data?.message || 'Failed to update request status');
     } finally {
       setStatusUpdating(false);
     }
@@ -105,12 +99,26 @@ export const WorkerRequestDetail = () => {
       setSuccessMsg(`Priority changed to "${newPriority}". Customer notified.`);
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to change request priority'
-      );
+      setError(err.response?.data?.message || 'Failed to change request priority');
       setSelectedPriority(ticket?.priority || 'Medium');
     } finally {
       setPriorityUpdating(false);
+    }
+  };
+
+  // Escalation Handler
+  const handleEscalate = async () => {
+    const reason = prompt('Please describe why this ticket requires urgent escalation:');
+    if (reason === null) return;
+    try {
+      setEscalating(true);
+      await ticketApi.escalateTicket(id, reason);
+      setSuccessMsg('Ticket has been escalated to Administrator with Critical priority.');
+      await fetchTicketDetails();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to escalate ticket');
+    } finally {
+      setEscalating(false);
     }
   };
 
@@ -138,8 +146,9 @@ export const WorkerRequestDetail = () => {
   }
 
   const isResolved = ticket.status === 'Resolved';
+  const isClosed = ticket.status === 'Closed';
   const isRejected = ticket.status === 'Rejected';
-  const isFinalized = isResolved || isRejected;
+  const isFinalized = isResolved || isClosed || isRejected;
 
   return (
     <div className="space-y-6">
@@ -160,6 +169,25 @@ export const WorkerRequestDetail = () => {
               <StatusBadge status={ticket.status} />
               <PriorityBadge priority={ticket.priority} />
               <CategoryBadge category={ticket.category} />
+              {ticket.isEscalated && (
+                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-600 text-white animate-pulse flex items-center space-x-1">
+                  <Flame className="w-3 h-3" />
+                  <span>ESCALATED</span>
+                </span>
+              )}
+              {ticket.slaStatus && (
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    ticket.slaStatus === 'SLA Breached'
+                      ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                      : ticket.slaStatus === 'SLA Met'
+                      ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                      : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                  }`}
+                >
+                  ⏱️ {ticket.slaStatus}
+                </span>
+              )}
             </div>
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
               {ticket.subject}
@@ -167,8 +195,20 @@ export const WorkerRequestDetail = () => {
           </div>
         </div>
 
-        {/* Next Status Transition Action Button */}
-        <div className="flex items-center space-x-2 flex-shrink-0">
+        {/* Action Controls */}
+        <div className="flex items-center space-x-2 flex-shrink-0 flex-wrap gap-y-2">
+          {!ticket.isEscalated && !isFinalized && (
+            <button
+              onClick={handleEscalate}
+              disabled={escalating}
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition-colors"
+              title="Escalate to Senior Worker/Administrator"
+            >
+              <Flame className="w-4 h-4 text-rose-600" />
+              <span>Escalate</span>
+            </button>
+          )}
+
           {ticket.status === 'Accepted' && (
             <button
               onClick={() => handleTransition('In Progress')}
@@ -234,13 +274,37 @@ export const WorkerRequestDetail = () => {
             <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
               {ticket.description}
             </p>
+
+            {/* Attachments if any */}
+            {ticket.attachments && ticket.attachments.length > 0 && (
+              <div className="pt-3 border-t border-slate-100">
+                <p className="text-xs font-bold text-slate-600 mb-2 flex items-center space-x-1">
+                  <Paperclip className="w-3.5 h-3.5" />
+                  <span>Customer Attachments</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {ticket.attachments.map((att, idx) => (
+                    <a
+                      key={idx}
+                      href={att.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-primary-600 hover:bg-primary-50"
+                    >
+                      <Paperclip className="w-3.5 h-3.5" />
+                      <span>{att.originalName}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Persistent Real-Time Chat */}
+          {/* Persistent REST Polled Chat */}
           <ChatSection
             ticketId={ticket._id}
             initialMessages={ticket.messages || []}
-            isResolved={isResolved}
+            isResolved={isFinalized}
           />
         </div>
 
@@ -295,13 +359,13 @@ export const WorkerRequestDetail = () => {
             statusHistory={ticket.statusHistory || []}
           />
 
-          {/* AI Triage Heuristic Suggestions */}
+          {/* AI Triage Remediation Steps */}
           {ticket.aiTriage && (
             <div className="bg-gradient-to-br from-indigo-900 to-purple-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
               <div className="flex items-center space-x-2 text-indigo-200">
                 <Sparkles className="w-4 h-4 text-amber-300" />
                 <h5 className="text-xs font-extrabold tracking-wide uppercase">
-                  AI Remediation Steps
+                  AI Recommended Steps
                 </h5>
               </div>
               <ul className="list-disc list-inside text-xs text-indigo-100 space-y-1">

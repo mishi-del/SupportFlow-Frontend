@@ -1,90 +1,62 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Send, MessageSquare, User, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Send, MessageSquare, Loader2, Paperclip, FileText } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useSocket } from '../../context/SocketContext';
 import { ticketApi } from '../../api/ticketApi';
 
 export const ChatSection = ({ ticketId, initialMessages = [], isResolved = false }) => {
   const { user } = useAuth();
-  const { socket, joinTicketRoom, leaveTicketRoom, emitTyping, emitStopTyping } = useSocket();
   const [messages, setMessages] = useState(initialMessages);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
-  const [typingUser, setTypingUser] = useState(null);
   const messagesEndRef = useRef(null);
-  const typingTimeoutRef = useRef(null);
+  const isMountedRef = useRef(true);
 
-  // Sync initial messages if they change
+  // Sync initial messages if provided
   useEffect(() => {
-    setMessages(initialMessages);
+    if (initialMessages && initialMessages.length > 0) {
+      setMessages(initialMessages);
+    }
   }, [initialMessages]);
 
-  // Join ticket room on mount
-  useEffect(() => {
-    if (ticketId) {
-      joinTicketRoom(ticketId);
-    }
-    return () => {
-      if (ticketId) {
-        leaveTicketRoom(ticketId);
-      }
-    };
-  }, [ticketId]);
-
-  // Listen to incoming messages & typing indicators
-  useEffect(() => {
-    if (!socket) return;
-
-    const handleNewMessage = ({ ticketId: incomingId, message }) => {
-      if (incomingId === ticketId) {
+  // REST Polling: Fetch new messages every 3.5 seconds while ticket is open
+  const fetchMessages = useCallback(async () => {
+    if (!ticketId || !isMountedRef.current) return;
+    try {
+      const res = await ticketApi.getMessages(ticketId);
+      if (res.messages && isMountedRef.current) {
         setMessages((prev) => {
-          // Avoid duplicate messages if already present
-          if (prev.some((m) => m._id === message._id)) return prev;
-          return [...prev, message];
+          // Compare lengths / last message ID before triggering state re-render
+          if (res.messages.length === prev.length) {
+            const lastPrev = prev[prev.length - 1];
+            const lastNew = res.messages[res.messages.length - 1];
+            if (lastPrev?._id === lastNew?._id) return prev;
+          }
+          return res.messages;
         });
       }
-    };
+    } catch (err) {
+      // Silently catch polling errors
+    }
+  }, [ticketId]);
 
-    const handleTyping = ({ userName }) => {
-      setTypingUser(userName);
-    };
+  useEffect(() => {
+    isMountedRef.current = true;
+    fetchMessages();
 
-    const handleStopTyping = () => {
-      setTypingUser(null);
-    };
-
-    socket.on('new-message', handleNewMessage);
-    socket.on('user-typing', handleTyping);
-    socket.on('user-stop-typing', handleStopTyping);
+    const intervalId = setInterval(() => {
+      fetchMessages();
+    }, 3500);
 
     return () => {
-      socket.off('new-message', handleNewMessage);
-      socket.off('user-typing', handleTyping);
-      socket.off('user-stop-typing', handleStopTyping);
+      isMountedRef.current = false;
+      clearInterval(intervalId);
     };
-  }, [socket, ticketId]);
+  }, [ticketId, fetchMessages]);
 
   // Auto scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, typingUser]);
-
-  const handleInputChange = (e) => {
-    setInputText(e.target.value);
-
-    // Emit typing indicator
-    if (ticketId && user?.name) {
-      emitTyping(ticketId, user.name);
-
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-
-      typingTimeoutRef.current = setTimeout(() => {
-        emitStopTyping(ticketId);
-      }, 2000);
-    }
-  };
+  }, [messages]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -92,20 +64,15 @@ export const ChatSection = ({ ticketId, initialMessages = [], isResolved = false
 
     const textToSend = inputText.trim();
     setInputText('');
-    emitStopTyping(ticketId);
 
     try {
       setSending(true);
       const res = await ticketApi.addMessage(ticketId, textToSend);
       if (res.newMessage) {
-        setMessages((prev) => {
-          if (prev.some((m) => m._id === res.newMessage._id)) return prev;
-          return [...prev, res.newMessage];
-        });
+        setMessages((prev) => [...prev, res.newMessage]);
       }
     } catch (err) {
       console.error('Error sending message:', err);
-      // Restore input text if failed
       setInputText(textToSend);
     } finally {
       setSending(false);
@@ -129,8 +96,8 @@ export const ChatSection = ({ ticketId, initialMessages = [], isResolved = false
             <MessageSquare className="w-4 h-4" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-slate-900">Request Conversation</h4>
-            <p className="text-[11px] text-slate-500">Real-time persistent messaging</p>
+            <h4 className="text-sm font-bold text-slate-900">Request Discussion</h4>
+            <p className="text-[11px] text-slate-500">Live REST-synced messaging thread</p>
           </div>
         </div>
         {isResolved && (
@@ -165,7 +132,7 @@ export const ChatSection = ({ ticketId, initialMessages = [], isResolved = false
                 key={msg._id || idx}
                 className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
               >
-                {/* Sender Title */}
+                {/* Sender Header */}
                 <div className="flex items-center space-x-1.5 mb-1 px-1">
                   <span className="text-[11px] font-bold text-slate-600">
                     {msg.senderName || (isMe ? 'You' : 'Participant')}
@@ -192,6 +159,26 @@ export const ChatSection = ({ ticketId, initialMessages = [], isResolved = false
                   }`}
                 >
                   <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+
+                  {/* Attachments if any */}
+                  {msg.attachments && msg.attachments.length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-white/20 space-y-1">
+                      {msg.attachments.map((att, aIdx) => (
+                        <a
+                          key={aIdx}
+                          href={att.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`flex items-center space-x-1.5 text-xs underline ${
+                            isMe ? 'text-white/90 hover:text-white' : 'text-primary-600 hover:text-primary-700'
+                          }`}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span className="truncate">{att.originalName}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Timestamp */}
@@ -202,19 +189,6 @@ export const ChatSection = ({ ticketId, initialMessages = [], isResolved = false
             );
           })
         )}
-
-        {/* Typing indicator */}
-        {typingUser && (
-          <div className="flex items-center space-x-2 text-xs text-slate-400 italic px-2">
-            <div className="flex space-x-1">
-              <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" />
-              <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce [animation-delay:0.2s]" />
-              <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce [animation-delay:0.4s]" />
-            </div>
-            <span>{typingUser} is typing...</span>
-          </div>
-        )}
-
         <div ref={messagesEndRef} />
       </div>
 
@@ -226,8 +200,8 @@ export const ChatSection = ({ ticketId, initialMessages = [], isResolved = false
         <input
           type="text"
           value={inputText}
-          onChange={handleInputChange}
-          placeholder="Type your message here..."
+          onChange={(e) => setInputText(e.target.value)}
+          placeholder={isResolved ? 'Request is resolved. Type a follow up...' : 'Type your message here...'}
           className="flex-1 px-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white transition-all"
         />
         <button

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,9 +10,11 @@ import {
   AlertCircle,
   MessageSquare,
   ShieldAlert,
+  Paperclip,
+  RotateCcw,
+  Check,
 } from 'lucide-react';
 import { ticketApi } from '../../api/ticketApi';
-import { useSocket } from '../../context/SocketContext';
 import { StatusBadge, PriorityBadge, CategoryBadge } from '../../components/common/Badge';
 import { StatusTimeline } from '../../components/tickets/StatusTimeline';
 import { ChatSection } from '../../components/tickets/ChatSection';
@@ -22,74 +24,73 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 
 export const CustomerRequestDetail = () => {
   const { id } = useParams();
-  const { socket } = useSocket();
 
   const [ticket, setTicket] = useState(null);
   const [existingReview, setExistingReview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const isMountedRef = useRef(true);
 
-  const fetchTicketDetails = async () => {
+  const fetchTicketDetails = useCallback(async (silent = false) => {
+    if (!id || !isMountedRef.current) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError('');
       const res = await ticketApi.getTicketById(id);
-      setTicket(res.ticket);
-
-      if (res.ticket.status === 'Resolved' || res.ticket.hasReview) {
-        try {
-          const revRes = await ticketApi.getTicketReview(id);
-          if (revRes.hasReview && revRes.review) {
-            setExistingReview(revRes.review);
-          }
-        } catch (revErr) {
-          console.warn('Could not fetch review:', revErr);
-        }
+      if (isMountedRef.current) {
+        setTicket(res.ticket);
       }
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to load service request details'
-      );
+      if (isMountedRef.current && !silent) {
+        setError(err.response?.data?.message || 'Failed to load service request details');
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && !silent) setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    fetchTicketDetails();
+
+    // REST Polling: update ticket details every 6 seconds while customer is viewing
+    const intervalId = setInterval(() => {
+      fetchTicketDetails(true);
+    }, 6000);
+
+    return () => {
+      isMountedRef.current = false;
+      clearInterval(intervalId);
+    };
+  }, [id, fetchTicketDetails]);
+
+  const handleCloseTicket = async () => {
+    try {
+      setActionLoading(true);
+      await ticketApi.closeTicket(ticket._id);
+      await fetchTicketDetails();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to close request');
+    } finally {
+      setActionLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchTicketDetails();
-  }, [id]);
-
-  // Real-time socket event updates for status/priority
-  useEffect(() => {
-    if (!socket) return;
-
-    const handleStatusUpdated = (updatedData) => {
-      if (updatedData.ticketId === id || updatedData._id === id) {
-        fetchTicketDetails();
-      }
-    };
-
-    const handlePriorityUpdated = ({ ticketId, priority }) => {
-      if (ticketId === id) {
-        setTicket((prev) => (prev ? { ...prev, priority } : prev));
-      }
-    };
-
-    socket.on('ticket-accepted', handleStatusUpdated);
-    socket.on('ticket-rejected', handleStatusUpdated);
-    socket.on('ticket-status-updated', handleStatusUpdated);
-    socket.on('ticket-priority-updated', handlePriorityUpdated);
-    socket.on('ticket-resolved', handleStatusUpdated);
-
-    return () => {
-      socket.off('ticket-accepted', handleStatusUpdated);
-      socket.off('ticket-rejected', handleStatusUpdated);
-      socket.off('ticket-status-updated', handleStatusUpdated);
-      socket.off('ticket-priority-updated', handlePriorityUpdated);
-      socket.off('ticket-resolved', handleStatusUpdated);
-    };
-  }, [socket, id]);
+  const handleReopenTicket = async () => {
+    const reason = prompt('Please specify why you would like to reopen this request:');
+    if (reason === null) return;
+    try {
+      setActionLoading(true);
+      await ticketApi.reopenTicket(ticket._id, reason);
+      await fetchTicketDetails();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to reopen request');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   if (loading) {
     return <LoadingSpinner text="Loading request details..." />;
@@ -115,6 +116,7 @@ export const CustomerRequestDetail = () => {
   }
 
   const isResolved = ticket.status === 'Resolved';
+  const isClosed = ticket.status === 'Closed';
   const hasReview = ticket.hasReview || !!existingReview;
 
   return (
@@ -136,6 +138,19 @@ export const CustomerRequestDetail = () => {
               <StatusBadge status={ticket.status} />
               <PriorityBadge priority={ticket.priority} />
               <CategoryBadge category={ticket.category} />
+              {ticket.slaStatus && (
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    ticket.slaStatus === 'SLA Breached'
+                      ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                      : ticket.slaStatus === 'SLA Met'
+                      ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                      : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                  }`}
+                >
+                  ⏱️ {ticket.slaStatus}
+                </span>
+              )}
             </div>
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
               {ticket.subject}
@@ -143,20 +158,44 @@ export const CustomerRequestDetail = () => {
           </div>
         </div>
 
-        {/* Review Action Trigger Button */}
-        {isResolved && !hasReview && (
-          <button
-            onClick={() => setIsReviewModalOpen(true)}
-            className="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md shadow-amber-500/20 transition-all flex-shrink-0 animate-pulse"
-          >
-            <Star className="w-4 h-4 fill-white" />
-            <span>Rate &amp; Review Service (5-Star)</span>
-          </button>
-        )}
+        {/* Action Buttons */}
+        <div className="flex items-center space-x-3 flex-wrap gap-y-2">
+          {isResolved && !hasReview && (
+            <button
+              onClick={() => setIsReviewModalOpen(true)}
+              className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md shadow-amber-500/20 transition-all flex-shrink-0"
+            >
+              <Star className="w-4 h-4 fill-white" />
+              <span>Rate Service (5-Star)</span>
+            </button>
+          )}
+
+          {isResolved && (
+            <button
+              onClick={handleCloseTicket}
+              disabled={actionLoading}
+              className="inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-colors"
+            >
+              <Check className="w-4 h-4" />
+              <span>Mark as Closed</span>
+            </button>
+          )}
+
+          {isClosed && (
+            <button
+              onClick={handleReopenTicket}
+              disabled={actionLoading}
+              className="inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reopen Request</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Columns: Description + Conversation */}
+        {/* Left 2 Columns: Description + Attachments + Conversation */}
         <div className="lg:col-span-2 space-y-6">
           {/* Problem Description Card */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-3">
@@ -166,13 +205,37 @@ export const CustomerRequestDetail = () => {
             <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
               {ticket.description}
             </p>
+
+            {/* Attachments if any */}
+            {ticket.attachments && ticket.attachments.length > 0 && (
+              <div className="pt-3 border-t border-slate-100">
+                <p className="text-xs font-bold text-slate-600 mb-2 flex items-center space-x-1">
+                  <Paperclip className="w-3.5 h-3.5" />
+                  <span>Attachments</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {ticket.attachments.map((att, idx) => (
+                    <a
+                      key={idx}
+                      href={att.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-primary-600 hover:bg-primary-50"
+                    >
+                      <Paperclip className="w-3.5 h-3.5" />
+                      <span>{att.originalName}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Real-time Persistent Chat with Worker */}
+          {/* Real-time REST Polled Chat with Worker */}
           <ChatSection
             ticketId={ticket._id}
             initialMessages={ticket.messages || []}
-            isResolved={isResolved}
+            isResolved={isResolved || isClosed}
           />
         </div>
 
@@ -210,39 +273,19 @@ export const CustomerRequestDetail = () => {
             )}
           </div>
 
-          {/* 5-Star Review Display (if reviewed) */}
-          {existingReview && (
-            <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/80 rounded-2xl p-5 shadow-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <h5 className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                  Your Service Review
-                </h5>
-                <StarRating rating={existingReview.rating} size="sm" />
-              </div>
-              {existingReview.comment && (
-                <p className="text-xs text-slate-700 italic bg-white/70 p-2.5 rounded-xl border border-amber-100">
-                  "{existingReview.comment}"
-                </p>
-              )}
-              <p className="text-[10px] text-amber-700">
-                Submitted on {new Date(existingReview.createdAt).toLocaleDateString()}
-              </p>
-            </div>
-          )}
-
           {/* Workflow Status Progress Timeline */}
           <StatusTimeline
             status={ticket.status}
             statusHistory={ticket.statusHistory || []}
           />
 
-          {/* AI Triage Heuristic Insights Card */}
+          {/* AI-Assisted Intelligent Triage Card */}
           {ticket.aiTriage && (
-            <div className="bg-purple-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
+            <div className="bg-gradient-to-br from-indigo-900 to-purple-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
               <div className="flex items-center space-x-2 text-purple-200">
                 <Sparkles className="w-4 h-4 text-amber-300" />
                 <h5 className="text-xs font-extrabold tracking-wide uppercase">
-                  AI Triage Metadata
+                  AI-Assisted Triage Insights
                 </h5>
               </div>
               <p className="text-xs text-purple-200 leading-relaxed">
@@ -250,8 +293,8 @@ export const CustomerRequestDetail = () => {
               </p>
               <div className="pt-2 border-t border-purple-700/60 flex items-center justify-between text-xs">
                 <span className="text-purple-300">Confidence:</span>
-                <span className="font-mono font-bold text-emerald-300">
-                  {Math.round((ticket.aiTriage.confidence || 0.85) * 100)}%
+                <span className="font-semibold text-emerald-300">
+                  {ticket.aiTriage.confidenceLabel || 'High Confidence'}
                 </span>
               </div>
             </div>

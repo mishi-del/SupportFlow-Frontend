@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Inbox,
   CheckCircle,
@@ -7,13 +7,10 @@ import {
   Clock,
   Sparkles,
   User,
-  ArrowRight,
   Loader2,
   RefreshCw,
-  AlertCircle,
 } from 'lucide-react';
 import { workerApi } from '../../api/workerApi';
-import { useSocket } from '../../context/SocketContext';
 import { PriorityBadge, CategoryBadge } from '../../components/common/Badge';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 
@@ -22,58 +19,49 @@ export const AvailableRequests = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState({});
   const [error, setError] = useState('');
-  const { socket } = useSocket();
   const navigate = useNavigate();
+  const isMountedRef = useRef(true);
 
-  const fetchAvailable = async () => {
+  const fetchAvailable = useCallback(async (silent = false) => {
+    if (!isMountedRef.current) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError('');
       const res = await workerApi.getRequests({ view: 'available' });
-      setAvailableTickets(res.tickets || []);
+      if (isMountedRef.current) {
+        setAvailableTickets(res.tickets || []);
+      }
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to load available request queue'
-      );
+      if (isMountedRef.current && !silent) {
+        setError(err.response?.data?.message || 'Failed to load available request queue');
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && !silent) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchAvailable();
   }, []);
 
-  // Real-time socket listener for new tickets created or accepted by others
   useEffect(() => {
-    if (!socket) return;
+    isMountedRef.current = true;
+    fetchAvailable();
 
-    const handleTicketCreated = (newTicket) => {
-      setAvailableTickets((prev) => [newTicket, ...prev]);
-    };
-
-    const handleTicketClaimed = ({ ticketId }) => {
-      setAvailableTickets((prev) => prev.filter((t) => t._id !== ticketId));
-    };
-
-    socket.on('ticket-created', handleTicketCreated);
-    socket.on('ticket-accepted', handleTicketClaimed);
-    socket.on('ticket-rejected', handleTicketClaimed);
+    // REST Polling: Refresh available request pool every 10 seconds
+    const intervalId = setInterval(() => {
+      fetchAvailable(true);
+    }, 10000);
 
     return () => {
-      socket.off('ticket-created', handleTicketCreated);
-      socket.off('ticket-accepted', handleTicketClaimed);
-      socket.off('ticket-rejected', handleTicketClaimed);
+      isMountedRef.current = false;
+      clearInterval(intervalId);
     };
-  }, [socket]);
+  }, [fetchAvailable]);
 
   const handleAccept = async (ticketId) => {
     try {
       setActionLoading((prev) => ({ ...prev, [ticketId]: 'accept' }));
-      const res = await workerApi.acceptRequest(ticketId);
+      await workerApi.acceptRequest(ticketId);
       navigate(`/worker/requests/${ticketId}`);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to accept request');
+      alert(err.response?.data?.message || 'This ticket was already claimed by another worker.');
       fetchAvailable();
     } finally {
       setActionLoading((prev) => ({ ...prev, [ticketId]: null }));
@@ -116,7 +104,7 @@ export const AvailableRequests = () => {
         </div>
 
         <button
-          onClick={fetchAvailable}
+          onClick={() => fetchAvailable(false)}
           className="inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors flex-shrink-0"
         >
           <RefreshCw className="w-3.5 h-3.5" />

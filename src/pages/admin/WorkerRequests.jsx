@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   UserCheck,
@@ -12,7 +12,6 @@ import {
   Search,
 } from 'lucide-react';
 import { adminApi } from '../../api/adminApi';
-import { useSocket } from '../../context/SocketContext';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 
 export const WorkerRequests = () => {
@@ -26,45 +25,52 @@ export const WorkerRequests = () => {
   const [actionLoading, setActionLoading] = useState({});
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
-  const { socket } = useSocket();
+  const isMountedRef = useRef(true);
 
-  const fetchWorkerRequests = async () => {
+  const fetchWorkerRequests = useCallback(async (silent = false) => {
+    if (!isMountedRef.current) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError('');
-      const res = await adminApi.getWorkerRequests(statusFilter);
-      setWorkers(res.workers || []);
+      if (statusFilter === 'pending' || statusFilter === 'all') {
+        const res = await adminApi.getPendingWorkers();
+        if (isMountedRef.current) {
+          setWorkers(res.workers || []);
+        }
+      } else {
+        const res = await adminApi.getUsers({ role: 'worker' });
+        if (isMountedRef.current) {
+          const allWorkers = res.users || [];
+          setWorkers(
+            statusFilter === 'all'
+              ? allWorkers
+              : allWorkers.filter((w) => w.workerApprovalStatus === statusFilter)
+          );
+        }
+      }
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to load worker applications'
-      );
+      if (isMountedRef.current && !silent) {
+        setError(err.response?.data?.message || 'Failed to load worker applications');
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && !silent) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchWorkerRequests();
   }, [statusFilter]);
 
-  // Real-time socket listener for new applications
   useEffect(() => {
-    if (!socket) return;
+    isMountedRef.current = true;
+    fetchWorkerRequests();
 
-    const handleNewApplication = () => {
-      fetchWorkerRequests();
-    };
-
-    socket.on('worker-application-created', handleNewApplication);
-    socket.on('worker-application-approved', handleNewApplication);
-    socket.on('worker-application-rejected', handleNewApplication);
+    // REST Polling: Refresh worker approvals every 10 seconds
+    const intervalId = setInterval(() => {
+      fetchWorkerRequests(true);
+    }, 10000);
 
     return () => {
-      socket.off('worker-application-created', handleNewApplication);
-      socket.off('worker-application-approved', handleNewApplication);
-      socket.off('worker-application-rejected', handleNewApplication);
+      isMountedRef.current = false;
+      clearInterval(intervalId);
     };
-  }, [socket]);
+  }, [fetchWorkerRequests]);
 
   const handleApprove = async (workerId) => {
     try {
@@ -134,7 +140,7 @@ export const WorkerRequests = () => {
         </div>
 
         <button
-          onClick={fetchWorkerRequests}
+          onClick={() => fetchWorkerRequests(false)}
           className="inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors flex-shrink-0"
         >
           <RefreshCw className="w-3.5 h-3.5" />

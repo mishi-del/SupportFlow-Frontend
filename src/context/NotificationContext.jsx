@@ -1,67 +1,64 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { notificationApi } from '../api/notificationApi';
 import { useAuth } from './AuthContext';
-import { useSocket } from './SocketContext';
 
 const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
-  const { socket } = useSocket();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+  const prevCountRef = useRef(0);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async (silent = false) => {
     if (!isAuthenticated) return;
     try {
-      setLoading(true);
-      const res = await notificationApi.getNotifications();
-      setNotifications(res.notifications || []);
-      setUnreadCount(res.unreadCount || 0);
-    } catch (err) {
-      console.error('Error fetching notifications:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      if (!silent) setLoading(true);
+      const res = await notificationApi.getNotifications({ limit: 15 });
+      const newNotifications = res.notifications || [];
+      const newUnreadCount = res.unreadCount || 0;
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchNotifications();
-    } else {
-      setNotifications([]);
-      setUnreadCount(0);
+      // If new notifications arrived via polling, trigger brief toast banner
+      if (newUnreadCount > prevCountRef.current && prevCountRef.current > 0 && newNotifications.length > 0) {
+        const latest = newNotifications[0];
+        setToastMessage({
+          title: latest.title,
+          message: latest.message,
+          link: latest.link,
+        });
+        setTimeout(() => setToastMessage(null), 5000);
+      }
+
+      prevCountRef.current = newUnreadCount;
+      setNotifications(newNotifications);
+      setUnreadCount(newUnreadCount);
+    } catch (err) {
+      // Silently catch polling errors
+    } finally {
+      if (!silent) setLoading(false);
     }
   }, [isAuthenticated]);
 
-  // Real-time socket listener for incoming notifications
   useEffect(() => {
-    if (!socket) return;
+    if (!isAuthenticated) {
+      setNotifications([]);
+      setUnreadCount(0);
+      prevCountRef.current = 0;
+      return;
+    }
 
-    const handleNewNotification = (notification) => {
-      setNotifications((prev) => [notification, ...prev]);
-      setUnreadCount((prev) => prev + 1);
+    // Initial fetch
+    fetchNotifications();
 
-      // Trigger temporary toast banner
-      setToastMessage({
-        title: notification.title,
-        message: notification.message,
-        link: notification.link,
-      });
+    // Clean REST Polling: Refresh notifications every 12 seconds
+    const intervalId = setInterval(() => {
+      fetchNotifications(true);
+    }, 12000);
 
-      setTimeout(() => {
-        setToastMessage(null);
-      }, 5000);
-    };
-
-    socket.on('notification-created', handleNewNotification);
-
-    return () => {
-      socket.off('notification-created', handleNewNotification);
-    };
-  }, [socket]);
+    return () => clearInterval(intervalId);
+  }, [isAuthenticated, fetchNotifications]);
 
   const markAsRead = async (id) => {
     try {
@@ -70,6 +67,7 @@ export const NotificationProvider = ({ children }) => {
         prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
+      prevCountRef.current = Math.max(0, prevCountRef.current - 1);
     } catch (err) {
       console.error('Error marking notification as read:', err);
     }
@@ -80,6 +78,7 @@ export const NotificationProvider = ({ children }) => {
       await notificationApi.markAllAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
+      prevCountRef.current = 0;
     } catch (err) {
       console.error('Error marking all notifications as read:', err);
     }

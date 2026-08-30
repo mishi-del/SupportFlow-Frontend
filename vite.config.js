@@ -10,9 +10,9 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true,
       },
-      '/socket.io': {
+      '/uploads': {
         target: 'http://localhost:5000',
-        ws: true,
+        changeOrigin: true,
       },
     },
   },

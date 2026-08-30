@@ -1,8 +1,13 @@
 import api from './axios';
 
 export const notificationApi = {
-  getNotifications: async () => {
-    const res = await api.get('/notifications');
+  getNotifications: async (params = {}) => {
+    const res = await api.get('/notifications', { params });
+    return res.data;
+  },
+
+  getUnreadCount: async () => {
+    const res = await api.get('/notifications/unread-count');
     return res.data;
   },
 

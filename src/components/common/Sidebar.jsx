@@ -9,6 +9,8 @@ import {
   Layers,
   Star,
   FileText,
+  BookOpen,
+  ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -44,6 +46,10 @@ export const Sidebar = () => {
                   <PlusCircle className="w-4 h-4" />
                   <span>Create Request</span>
                 </NavLink>
+                <NavLink to="/kb" className={linkClass}>
+                  <BookOpen className="w-4 h-4" />
+                  <span>Knowledge Base</span>
+                </NavLink>
               </>
             )}
 
@@ -61,6 +67,10 @@ export const Sidebar = () => {
                 <NavLink to="/worker/profile" className={linkClass}>
                   <Star className="w-4 h-4" />
                   <span>My Reviews & Ratings</span>
+                </NavLink>
+                <NavLink to="/kb" className={linkClass}>
+                  <BookOpen className="w-4 h-4" />
+                  <span>Knowledge Base</span>
                 </NavLink>
               </>
             )}
@@ -84,6 +94,14 @@ export const Sidebar = () => {
                   <Layers className="w-4 h-4" />
                   <span>All System Requests</span>
                 </NavLink>
+                <NavLink to="/admin/audit-logs" className={linkClass}>
+                  <ShieldAlert className="w-4 h-4" />
+                  <span>Audit Logs</span>
+                </NavLink>
+                <NavLink to="/kb" className={linkClass}>
+                  <BookOpen className="w-4 h-4" />
+                  <span>Knowledge Base</span>
+                </NavLink>
               </>
             )}
           </nav>
@@ -93,14 +111,10 @@ export const Sidebar = () => {
         <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/60">
           <div className="flex items-center space-x-2 text-slate-800 text-xs font-bold mb-1">
             <FileText className="w-3.5 h-3.5 text-primary-600" />
-            <span>SupportFlow Guide</span>
+            <span>SupportFlow SLA Policy</span>
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            {user.role === 'customer'
-              ? 'Requests are triaged with instant deterministic AI priority assessment.'
-              : user.role === 'worker'
-              ? 'Operational priority and progressive one-way transitions can be updated from request details.'
-              : 'Review pending applications and oversee platform statistics.'}
+            Critical requests trigger an automated 15-minute SLA target. Responses are polled cleanly in real-time.
           </p>
         </div>
       </div>

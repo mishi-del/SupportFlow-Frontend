@@ -8,16 +8,13 @@ import {
   ShieldCheck,
   Wrench,
   UserCheck,
-  Wifi,
-  WifiOff,
+  BookOpen,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useSocket } from '../../context/SocketContext';
 import { NotificationDropdown } from '../notifications/NotificationDropdown';
 
 export const Navbar = () => {
   const { user, logout } = useAuth();
-  const { isConnected } = useSocket();
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
   const navigate = useNavigate();
@@ -91,27 +88,14 @@ export const Navbar = () => {
 
           {/* Right Navigation Controls */}
           <div className="flex items-center space-x-3 sm:space-x-4">
-            {/* Live Socket Status Indicator */}
-            <div
-              className={`hidden sm:flex items-center space-x-1.5 px-2 py-1 rounded-full text-[11px] font-medium border ${
-                isConnected
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border-amber-200'
-              }`}
-              title={isConnected ? 'Real-time connected' : 'Connecting to real-time server...'}
+            {/* Knowledge Base Link */}
+            <Link
+              to="/kb"
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-primary-600 hover:bg-slate-50 transition-colors"
             >
-              {isConnected ? (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Live</span>
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-3 h-3 text-amber-600" />
-                  <span>Offline</span>
-                </>
-              )}
-            </div>
+              <BookOpen className="w-4 h-4 text-primary-500" />
+              <span className="hidden sm:inline">Knowledge Base</span>
+            </Link>
 
             {/* Role Badge */}
             <div className="hidden sm:block">{getRoleBadge()}</div>
@@ -154,6 +138,15 @@ export const Navbar = () => {
                           <span>My Performance & Reviews</span>
                         </Link>
                       )}
+
+                      <Link
+                        to="/kb"
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center space-x-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary-600"
+                      >
+                        <BookOpen className="w-4 h-4 text-slate-400" />
+                        <span>Knowledge Base</span>
+                      </Link>
 
                       <button
                         onClick={handleLogout}
